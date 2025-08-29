@@ -1,7 +1,14 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using MinimalApi.Domain.Entities;
+using MinimalApi.Domain.Interfaces;
+using MinimalApi.Domain.Services;
+using MinimalApi.DTOs;
 using MinimalApi.Infrastructure.Database;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddScoped<IAdministratorService, AdministratorService>();
 
 builder.Services.AddDbContext<Context>(options =>
 {
@@ -13,9 +20,9 @@ var app = builder.Build();
 
 app.MapGet("/", () => "Hello World!");
 
-app.MapPost("/login", (MinimalApi.DTOs.LoginDTO loginDTO) =>
+app.MapPost("/login", ([FromBody] LoginDTO loginDTO, IAdministratorService administratorService) =>
 {
-    if (loginDTO.Email == "adm@teste.com" && loginDTO.Senha == "123456")
+    if (administratorService.Login(loginDTO) != null)
     {
         return Results.Ok("Login com sucesso!");
     }
