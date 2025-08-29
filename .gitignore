@@ -1,0 +1,49 @@
+## Ignore arquivos de build
+bin/
+obj/
+
+## Ignore pacotes locais
+*.nupkg
+*.snupkg
+*.nuspec
+*.psmdcp
+
+## Ignore arquivos de usuário
+*.user
+*.userosscache
+*.suo
+*.sln.docstates
+*.userprefs
+
+## Ignore cache do Visual Studio
+.vs/
+*.vscode/
+
+## Logs
+*.log
+
+## Configurações locais
+appsettings.Development.json
+appsettings.Local.json
+
+## Cache de dependências
+packages/
+project.lock.json
+project.fragment.lock.json
+
+## Arquivos gerados por ferramentas
+*.ide/
+*.tmp
+*.temp
+*.bak
+*.backup
+*.DS_Store
+
+## Build do Rider / JetBrains
+.idea/
+*.iml
+
+## Build do MacOS/Linux
+*.pidb
+*.mdb
+*.db
