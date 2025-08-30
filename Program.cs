@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MinimalApi.Domain.Entities;
+using MinimalApi.Domain.Enums;
 using MinimalApi.Domain.Interfaces;
 using MinimalApi.Domain.Services;
 using MinimalApi.Domain.ViewModels;
@@ -24,10 +25,29 @@ builder.Services.AddDbContext<Context>(options =>
 var app = builder.Build();
 
 #region Home
-app.MapGet("/", () => Results.Json(new Home())).WithTags("Home");
+app.MapGet("/", () => Results.Json(new HomeVM())).WithTags("Home");
 #endregion
 
 #region Administrator
+ValidationErrorsVM ValidateAdminstratorDTO(AdminstratorDTO adminstratorDTO)
+{
+    var validacao = new ValidationErrorsVM
+    {
+        Messages = new List<string>()
+    };
+
+    if (string.IsNullOrEmpty(adminstratorDTO.Email))
+        validacao.Messages.Add("O campo Email é obrigatório.");
+
+    if (string.IsNullOrEmpty(adminstratorDTO.Senha))
+        validacao.Messages.Add("O campo Senha é obrigatório.");
+
+    if (adminstratorDTO.Perfil == null)
+        validacao.Messages.Add("O campo Perfil é obrigatório.");
+
+    return validacao;
+}
+
 app.MapPost("/administrators/login", ([FromBody] LoginDTO loginDTO, IAdministratorService administratorService) =>
 {
     if (administratorService.Login(loginDTO) != null)
@@ -39,12 +59,65 @@ app.MapPost("/administrators/login", ([FromBody] LoginDTO loginDTO, IAdministrat
         return Results.Unauthorized();
     }
 }).WithTags("Administrators");
+
+app.MapPost("/administrators", ([FromBody] AdminstratorDTO adminstratorDTO, IAdministratorService administratorService) =>
+{
+    var validacao = ValidateAdminstratorDTO(adminstratorDTO);
+
+    if (validacao.Messages.Count > 0)
+        return Results.BadRequest(validacao);
+
+    var administrator = new Administrator
+    {
+        Email = adminstratorDTO.Email,
+        Senha = adminstratorDTO.Senha,
+        Perfil = adminstratorDTO.Perfil.ToString() ?? ePerfil.Editor.ToString()
+    };
+
+    administratorService.SaveAdministrator(administrator);
+    return Results.Created($"/administrators/{administrator.Id}", administrator);
+}).WithTags("Administrators");
+
+app.MapGet("/administrators", ([FromQuery] int? pagina, IAdministratorService administratorService) =>
+{
+    var admsVM = new List<AdministratorVM>();
+    var administrators = administratorService.GetAllAdministrators(pagina);
+
+    administrators.ForEach(adm => admsVM.Add(new AdministratorVM
+    {
+        Id = adm.Id,
+        Email = adm.Email,
+        Perfil = adm.Perfil
+    }));
+
+    return Results.Ok(admsVM);
+}).WithTags("Administrators");
+
+app.MapGet("/administrators/{id}", ([FromRoute] int id, IAdministratorService administratorService) =>
+{
+    try
+    {
+        var administrator = administratorService.GetAdministratorById(id);
+        var administratorVM = new AdministratorVM
+        {
+            Id = administrator.Id,
+            Email = administrator.Email,
+            Perfil = administrator.Perfil
+        };
+
+        return Results.Ok(administratorVM);
+    }
+    catch (Exception ex)
+    {
+        return Results.NotFound(new { message = ex.Message });
+    }
+}).WithTags("Administrators");
 #endregion
 
 #region Vehicle
-ValidationErrors ValidateDTO(VehicleDTO vehicleDTO)
+ValidationErrorsVM ValidateVehiclesDTO(VehicleDTO vehicleDTO)
 {
-    var validacao = new ValidationErrors
+    var validacao = new ValidationErrorsVM
     {
         Messages = new List<string>()
     };
@@ -63,7 +136,7 @@ ValidationErrors ValidateDTO(VehicleDTO vehicleDTO)
 
 app.MapPost("/vehicle", ([FromBody] VehicleDTO vehicleDTO, IVehicleService vehicleService) =>
 {
-    var validacao = ValidateDTO(vehicleDTO);
+    var validacao = ValidateVehiclesDTO(vehicleDTO);
 
     if (validacao.Messages.Count > 0)
         return Results.BadRequest(validacao);
@@ -104,7 +177,7 @@ app.MapPut("/vehicle/{id}", ([FromRoute] int id, [FromBody] VehicleDTO vehicleDT
     if (vehicle == null)
         return Results.NotFound(new { message = "Veículo não encontrado" });
 
-    var validacao = ValidateDTO(vehicleDTO);
+    var validacao = ValidateVehiclesDTO(vehicleDTO);
 
     if (validacao.Messages.Count > 0)
         return Results.BadRequest(validacao);
