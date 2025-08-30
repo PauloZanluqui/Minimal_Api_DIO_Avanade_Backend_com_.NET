@@ -12,6 +12,7 @@ public class Context : DbContext
     }
 
     public DbSet<Administrator> Administradores { get; set; } = default!;
+    public DbSet<Vehicle> Veiculos { get; set; } = default!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
