@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using MinimalApi.Domain.Entities;
 using MinimalApi.Domain.Interfaces;
 using MinimalApi.Domain.Services;
+using MinimalApi.Domain.ViewModels;
 using MinimalApi.DTOs;
 using MinimalApi.Infrastructure.Database;
 
@@ -21,7 +22,7 @@ builder.Services.AddDbContext<Context>(options =>
 
 var app = builder.Build();
 
-app.MapGet("/", () => "Hello World!");
+app.MapGet("/", () => Results.Json(new Home()));
 
 app.MapPost("/login", ([FromBody] LoginDTO loginDTO, IAdministratorService administratorService) =>
 {
