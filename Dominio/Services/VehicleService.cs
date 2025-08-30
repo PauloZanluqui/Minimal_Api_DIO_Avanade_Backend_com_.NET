@@ -13,7 +13,7 @@ public class VehicleService : IVehicleService
         _context = context;
     }
 
-    public List<Vehicle> GetAllVehicles(int pagina = 1, string? nome = null, string? marca = null)
+    public List<Vehicle> GetAllVehicles(int? pagina = 1, string? nome = null, string? marca = null)
     {
         var query = _context.Veiculos.AsQueryable();
 
@@ -24,9 +24,11 @@ public class VehicleService : IVehicleService
             query = query.Where(v => v.Marca.ToLower().Contains(marca.ToLower()));
 
         int pageSize = 10;
-        int skip = (pagina - 1) * pageSize;
 
-        return query.Skip(skip).Take(pageSize).ToList();
+        if (pagina != null)
+            query = query.Skip((pagina.Value - 1) * pageSize).Take(pageSize);
+
+        return query.ToList();
     }
 
     public Vehicle GetVehicleById(int id)
