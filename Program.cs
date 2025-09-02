@@ -1,5 +1,11 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
 using MinimalApi.Domain.Entities;
 using MinimalApi.Domain.Enums;
 using MinimalApi.Domain.Interfaces;
@@ -10,25 +16,95 @@ using MinimalApi.Infrastructure.Database;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var key = builder.Configuration.GetSection("Jwt").ToString();
+
+if (string.IsNullOrEmpty(key)) key = "123456789abcdef"; // chave padrão caso não tenha no appsettings.json
+
+builder.Services.AddAuthentication(option =>
+{
+    option.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    option.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+}).AddJwtBearer(option =>
+{
+    option.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateLifetime = true,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)),
+        ValidateAudience = false,
+        ValidateIssuer = false,
+    };
+});
+
+builder.Services.AddAuthorization();
+
 builder.Services.AddScoped<IAdministratorService, AdministratorService>();
 builder.Services.AddScoped<IVehicleService, VehicleService>();
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "Bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "JWT Authorization header using the Bearer scheme."
+    });
+
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
+            new string[] {}
+        }
+    });
+});
 
 builder.Services.AddDbContext<Context>(options =>
 {
-    options.UseMySql(builder.Configuration.GetConnectionString("mysql"),
-    ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("mysql")));
+    options.UseMySql(builder.Configuration.GetConnectionString("MySql"),
+    ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("MySql")));
 });
 
 var app = builder.Build();
 
 #region Home
-app.MapGet("/", () => Results.Json(new HomeVM())).WithTags("Home");
+app.MapGet("/", () => Results.Json(new HomeVM())).AllowAnonymous().WithTags("Home");
 #endregion
 
 #region Administrator
+
+string GerarTokenJwt(Administrator administrator)
+{
+    if (string.IsNullOrEmpty(key)) return string.Empty;
+
+    var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key));
+    var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
+
+    var claims = new List<Claim>()
+    {
+        new Claim("Email", administrator.Email),
+        new Claim("Perfil", administrator.Perfil),
+    };
+
+    var token = new JwtSecurityToken(
+        claims: claims,
+        expires: DateTime.Now.AddHours(2),
+        signingCredentials: credentials
+    );
+
+    return new JwtSecurityTokenHandler().WriteToken(token);
+}
+
 ValidationErrorsVM ValidateAdminstratorDTO(AdminstratorDTO adminstratorDTO)
 {
     var validacao = new ValidationErrorsVM
@@ -50,15 +126,18 @@ ValidationErrorsVM ValidateAdminstratorDTO(AdminstratorDTO adminstratorDTO)
 
 app.MapPost("/administrators/login", ([FromBody] LoginDTO loginDTO, IAdministratorService administratorService) =>
 {
-    if (administratorService.Login(loginDTO) != null)
+    var administrator = administratorService.Login(loginDTO);
+
+    if (administrator != null)
     {
-        return Results.Ok("Login com sucesso!");
+        string token = GerarTokenJwt(administrator);
+        return Results.Ok(new AdmLoggedVM { Email = administrator.Email, Perfil = administrator.Perfil, Token = token });
     }
     else
     {
         return Results.Unauthorized();
     }
-}).WithTags("Administrators");
+}).AllowAnonymous().WithTags("Administrators");
 
 app.MapPost("/administrators", ([FromBody] AdminstratorDTO adminstratorDTO, IAdministratorService administratorService) =>
 {
@@ -76,7 +155,7 @@ app.MapPost("/administrators", ([FromBody] AdminstratorDTO adminstratorDTO, IAdm
 
     administratorService.SaveAdministrator(administrator);
     return Results.Created($"/administrators/{administrator.Id}", administrator);
-}).WithTags("Administrators");
+}).RequireAuthorization().WithTags("Administrators");
 
 app.MapGet("/administrators", ([FromQuery] int? pagina, IAdministratorService administratorService) =>
 {
@@ -91,7 +170,7 @@ app.MapGet("/administrators", ([FromQuery] int? pagina, IAdministratorService ad
     }));
 
     return Results.Ok(admsVM);
-}).WithTags("Administrators");
+}).RequireAuthorization().WithTags("Administrators");
 
 app.MapGet("/administrators/{id}", ([FromRoute] int id, IAdministratorService administratorService) =>
 {
@@ -111,7 +190,7 @@ app.MapGet("/administrators/{id}", ([FromRoute] int id, IAdministratorService ad
     {
         return Results.NotFound(new { message = ex.Message });
     }
-}).WithTags("Administrators");
+}).RequireAuthorization().WithTags("Administrators");
 #endregion
 
 #region Vehicle
@@ -150,13 +229,13 @@ app.MapPost("/vehicle", ([FromBody] VehicleDTO vehicleDTO, IVehicleService vehic
 
     vehicleService.SaveVehicle(vehicle);
     return Results.Created($"/vehicle/{vehicle.Id}", vehicle);
-}).WithTags("Vehicles");
+}).RequireAuthorization().WithTags("Vehicles");
 
 app.MapGet("/vehicle", ([FromQuery] int? pagina, string? nome, string? marca, IVehicleService vehicleService) =>
 {
     var vehicles = vehicleService.GetAllVehicles(pagina, nome, marca);
     return Results.Ok(vehicles);
-}).WithTags("Vehicles");
+}).RequireAuthorization().WithTags("Vehicles");
 
 app.MapGet("/vehicle/{id}", ([FromRoute] int id, IVehicleService vehicleService) =>
 {
@@ -169,7 +248,7 @@ app.MapGet("/vehicle/{id}", ([FromRoute] int id, IVehicleService vehicleService)
     {
         return Results.NotFound(new { message = ex.Message });
     }
-}).WithTags("Vehicles");
+}).RequireAuthorization().WithTags("Vehicles");
 
 app.MapPut("/vehicle/{id}", ([FromRoute] int id, [FromBody] VehicleDTO vehicleDTO, IVehicleService vehicleService) =>
 {
@@ -195,7 +274,7 @@ app.MapPut("/vehicle/{id}", ([FromRoute] int id, [FromBody] VehicleDTO vehicleDT
     {
         return Results.NotFound(new { message = ex.Message });
     }
-}).WithTags("Vehicles");
+}).RequireAuthorization().WithTags("Vehicles");
 
 app.MapDelete("/vehicle/{id}", ([FromRoute] int id, IVehicleService vehicleService) =>
 {
@@ -212,10 +291,13 @@ app.MapDelete("/vehicle/{id}", ([FromRoute] int id, IVehicleService vehicleServi
     {
         return Results.NotFound(new { message = ex.Message });
     }
-}).WithTags("Vehicles");
+}).RequireAuthorization().WithTags("Vehicles");
 #endregion
 
 app.UseSwagger();
 app.UseSwaggerUI();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.Run();

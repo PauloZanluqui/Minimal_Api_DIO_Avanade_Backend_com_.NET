@@ -31,7 +31,7 @@ public class Context : DbContext
     {
         if (optionsBuilder.IsConfigured) return;
 
-        var stringConnection = _configuration.GetConnectionString("mysql")?.ToString();
+        var stringConnection = _configuration.GetConnectionString("MySql")?.ToString();
 
         if (!string.IsNullOrEmpty(stringConnection))
             optionsBuilder.UseMySql(stringConnection,
