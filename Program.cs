@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -94,6 +95,7 @@ string GerarTokenJwt(Administrator administrator)
     {
         new Claim("Email", administrator.Email),
         new Claim("Perfil", administrator.Perfil),
+        new Claim(ClaimTypes.Role, administrator.Perfil)
     };
 
     var token = new JwtSecurityToken(
@@ -155,7 +157,10 @@ app.MapPost("/administrators", ([FromBody] AdminstratorDTO adminstratorDTO, IAdm
 
     administratorService.SaveAdministrator(administrator);
     return Results.Created($"/administrators/{administrator.Id}", administrator);
-}).RequireAuthorization().WithTags("Administrators");
+})
+.RequireAuthorization()
+.RequireAuthorization(new AuthorizeAttribute { Roles = "Adm" })
+.WithTags("Administrators");
 
 app.MapGet("/administrators", ([FromQuery] int? pagina, IAdministratorService administratorService) =>
 {
@@ -170,7 +175,10 @@ app.MapGet("/administrators", ([FromQuery] int? pagina, IAdministratorService ad
     }));
 
     return Results.Ok(admsVM);
-}).RequireAuthorization().WithTags("Administrators");
+})
+.RequireAuthorization()
+.RequireAuthorization(new AuthorizeAttribute { Roles = "Adm" })
+.WithTags("Administrators");
 
 app.MapGet("/administrators/{id}", ([FromRoute] int id, IAdministratorService administratorService) =>
 {
@@ -190,7 +198,10 @@ app.MapGet("/administrators/{id}", ([FromRoute] int id, IAdministratorService ad
     {
         return Results.NotFound(new { message = ex.Message });
     }
-}).RequireAuthorization().WithTags("Administrators");
+})
+.RequireAuthorization()
+.RequireAuthorization(new AuthorizeAttribute { Roles = "Adm" })
+.WithTags("Administrators");
 #endregion
 
 #region Vehicle
@@ -229,13 +240,19 @@ app.MapPost("/vehicle", ([FromBody] VehicleDTO vehicleDTO, IVehicleService vehic
 
     vehicleService.SaveVehicle(vehicle);
     return Results.Created($"/vehicle/{vehicle.Id}", vehicle);
-}).RequireAuthorization().WithTags("Vehicles");
+})
+.RequireAuthorization()
+.RequireAuthorization(new AuthorizeAttribute { Roles = "Adm, Editor" })
+.WithTags("Vehicles");
 
 app.MapGet("/vehicle", ([FromQuery] int? pagina, string? nome, string? marca, IVehicleService vehicleService) =>
 {
     var vehicles = vehicleService.GetAllVehicles(pagina, nome, marca);
     return Results.Ok(vehicles);
-}).RequireAuthorization().WithTags("Vehicles");
+})
+.RequireAuthorization()
+.RequireAuthorization(new AuthorizeAttribute { Roles = "Adm, Editor" })
+.WithTags("Vehicles");
 
 app.MapGet("/vehicle/{id}", ([FromRoute] int id, IVehicleService vehicleService) =>
 {
@@ -248,7 +265,10 @@ app.MapGet("/vehicle/{id}", ([FromRoute] int id, IVehicleService vehicleService)
     {
         return Results.NotFound(new { message = ex.Message });
     }
-}).RequireAuthorization().WithTags("Vehicles");
+})
+.RequireAuthorization()
+.RequireAuthorization(new AuthorizeAttribute { Roles = "Adm, Editor" })
+.WithTags("Vehicles");
 
 app.MapPut("/vehicle/{id}", ([FromRoute] int id, [FromBody] VehicleDTO vehicleDTO, IVehicleService vehicleService) =>
 {
@@ -274,7 +294,10 @@ app.MapPut("/vehicle/{id}", ([FromRoute] int id, [FromBody] VehicleDTO vehicleDT
     {
         return Results.NotFound(new { message = ex.Message });
     }
-}).RequireAuthorization().WithTags("Vehicles");
+})
+.RequireAuthorization()
+.RequireAuthorization(new AuthorizeAttribute { Roles = "Adm" })
+.WithTags("Vehicles");
 
 app.MapDelete("/vehicle/{id}", ([FromRoute] int id, IVehicleService vehicleService) =>
 {
@@ -291,7 +314,10 @@ app.MapDelete("/vehicle/{id}", ([FromRoute] int id, IVehicleService vehicleServi
     {
         return Results.NotFound(new { message = ex.Message });
     }
-}).RequireAuthorization().WithTags("Vehicles");
+})
+.RequireAuthorization()
+.RequireAuthorization(new AuthorizeAttribute { Roles = "Adm" })
+.WithTags("Vehicles");
 #endregion
 
 app.UseSwagger();
